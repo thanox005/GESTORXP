@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GESTORXP</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="GESTORXP - controle financeiro com calendário, planilha e lançamentos parcelados">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GESTORXP">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{--bg:#f3f5f9;--surface:#fff;--surface2:#f8fafc;--border:#e3e8ef;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--side:#0f172a;--side-text:#cbd5e1;--shadow:0 1px 3px rgba(16,24,40,.08)}
@@ -126,6 +133,34 @@
     main{padding:12px}
     .month-nav span{min-width:120px}
   }
+
+  /* AJUSTES: botões maiores e áreas de clique ampliadas */
+  .btn{padding:11px 18px;font-size:15px;min-height:44px;border-radius:10px;touch-action:manipulation;cursor:pointer}
+  .btn.sm{padding:9px 14px;font-size:14px;min-height:38px}
+  .btn.primary{box-shadow:0 2px 6px rgba(37,99,235,.3)}
+  .btn:active{transform:scale(.97)}
+  .nav-item{padding:14px 14px;font-size:15px;min-height:46px}
+  .month-nav button{min-width:46px;min-height:44px;font-size:18px}
+  .month-nav span{min-width:190px}
+  .sel,input{min-height:44px;font-size:15px}
+  input[type=checkbox]{width:22px;height:22px;accent-color:var(--primary);cursor:pointer;min-height:auto}
+  label.check{padding:6px 0}
+  .cell{min-height:100px;padding:8px;cursor:pointer;touch-action:manipulation}
+  .cell > *{pointer-events:none}
+  .dn{width:28px;height:28px;font-size:13px}
+  .chip{font-size:12px;padding:2px 6px}
+  .dots i{width:9px;height:9px}
+  .dp-head{padding:16px 18px;font-size:16px;min-height:56px;cursor:pointer}
+  .item-actions .btn{min-width:96px}
+  .item-actions label{padding:10px 4px;font-size:14px;min-height:44px}
+  .seg button{min-height:46px;font-size:15px}
+  .radio-col label{padding:8px 0;min-height:40px}
+  th{padding:12px 10px}
+  td{padding:12px 10px}
+  .sheet-toggle{min-width:120px}
+  @media(max-width:700px){.cell{min-height:70px}.cell > *{pointer-events:none}.dn{width:24px;height:24px}}
+  .install-hint{font-size:14px;line-height:1.5}
+  .install-hint ol{padding-left:18px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -148,6 +183,7 @@
       <button class="btn sm" data-nav="0">Hoje</button>
     </div>
     <select class="sel" id="accSel" title="Conta"></select>
+    <button class="btn" id="installBtn" style="display:none">📲 Instalar app</button>
     <button class="btn" id="themeBtn">🌙</button>
     <button class="btn primary" id="newBtn">+ Lançamento</button>
   </header>
@@ -158,6 +194,12 @@
       <div id="calWrap"></div>
     </div>
     <div id="dayWrap"></div>
+    <div class="card" id="sheetCard" style="margin-top:14px">
+      <h3>Planilha do mês
+        <button class="btn sm sheet-toggle" id="sheetToggle">Ocultar planilha</button>
+      </h3>
+      <div class="table-wrap" id="sheetWrap"></div>
+    </div>
   </section>
 
   <!-- PAINEL -->
@@ -326,7 +368,7 @@ function seriesFrom(t){if(!t.grp)return[t];return S.tx.filter(x=>x.grp===t.grp&&
 function scopeItems(t,scope){if(!t.grp||scope==='one')return[t];const all=S.tx.filter(x=>x.grp===t.grp);if(scope==='future')return all.filter(x=>x.date>=t.date);return all;}
 
 /* ============ CALENDÁRIO ============ */
-function renderCal(){
+function renderCal(withSheet=true){
   const [y,m]=U.ym.split('-').map(Number);
   const first=new Date(y,m-1,1).getDay();
   const days=new Date(y,m,0).getDate();
@@ -351,6 +393,7 @@ function renderCal(){
   h+='</div>';
   document.getElementById('calWrap').innerHTML=h;
   renderDay();
+  if(withSheet)renderSheet();
 }
 function renderDay(){
   const wrap=document.getElementById('dayWrap');
@@ -388,6 +431,34 @@ function renderDay(){
     </div>
   </div>`;
 }
+
+/* ============ PLANILHA DO MÊS ============ */
+let sheetOpen=true;
+function renderSheet(){
+  const card=document.getElementById('sheetCard');
+  card.style.display=U.view==='cal'?'block':'none';
+  document.getElementById('sheetToggle').textContent=sheetOpen?'Ocultar planilha':'Mostrar planilha';
+  const el=document.getElementById('sheetWrap');
+  if(!sheetOpen){el.innerHTML='';return;}
+  const list=S.tx.filter(t=>t.date.startsWith(U.ym)&&(!U.acc||t.acc===U.acc))
+    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.type<b.type?1:-1));
+  const tt=totals(list);
+  el.innerHTML=`<table>
+    <thead><tr><th>Data</th><th>Nome</th><th class="hide-m">Categoria</th><th class="hide-m">Conta</th><th>Tipo</th><th class="num">Valor</th><th class="num">Pago</th><th class="num">Ações</th></tr></thead>
+    <tbody>${list.length?list.map(t=>`<tr>
+      <td>${shortDate(t.date)}</td>
+      <td>${esc(t.desc)}${t.note?`<div class="hint">${esc(t.note)}</div>`:''}</td>
+      <td class="hide-m">${esc(catOf(t.cat).name)}</td>
+      <td class="hide-m">${esc(accOf(t.acc).name)}</td>
+      <td>${t.type==='receita'?'<span class="up">Receita</span>':'<span class="down">Despesa</span>'}</td>
+      <td class="num ${t.type==='receita'?'up':'down'}">${t.type==='receita'?'+':'−'} ${fmt(t.amount)}</td>
+      <td class="num">${t.type==='despesa'?`<input type="checkbox" data-paid="${t.id}" ${t.paid?'checked':''}>`:''}</td>
+      <td class="num"><button class="btn sm" data-edit="${t.id}">Editar</button> <button class="btn sm danger" data-del="${t.id}">Excluir</button></td>
+    </tr>`).join(''):'<tr><td colspan="8" class="empty">Nenhum lançamento neste mês.</td></tr>'}</tbody>
+    <tfoot><tr><th colspan="5">Totais do mês</th><th class="num up">${fmt(tt.rec)}</th><th class="num down">${fmt(tt.desp)}</th><th class="num">Saldo ${fmt(tt.saldo)}</th></tr></tfoot>
+  </table>`;
+}
+document.getElementById('sheetToggle').onclick=()=>{sheetOpen=!sheetOpen;renderSheet();};
 
 /* ============ PAINEL ============ */
 function renderDash(){
@@ -649,11 +720,11 @@ document.addEventListener('click',e=>{
   if(cell&&cell.closest('#calWrap')){
     const ds=cell.dataset.day;
     U.selDate=U.selDate===ds?null:ds;
-    renderCal();
+    renderCal(false);
     if(U.selDate)setTimeout(()=>document.getElementById('dayWrap').scrollIntoView({behavior:'smooth',block:'nearest'}),50);
     return;
   }
-  if(e.target.closest('[data-collapse]')){U.selDate=null;renderCal();return;}
+  if(e.target.closest('[data-collapse]')){U.selDate=null;renderCal(false);return;}
   const addDay=e.target.closest('[data-addday]');
   if(addDay){openForm({date:addDay.dataset.addday});return;}
   const ed=e.target.closest('[data-edit]');
@@ -676,7 +747,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const p=e.target.dataset&&e.target.dataset.paid;
-  if(p){const t=S.tx.find(x=>x.id===p);if(t){t.paid=e.target.checked;save();renderAll();}}
+  if(p){const t=S.tx.find(x=>x.id===p);if(t){t.paid=e.target.checked;save();if(U.view==='cal')renderCal(true);else renderAll();}}
 });
 ['fSearch','fType','fStatus','fPeriod'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
 document.getElementById('addCatBtn').onclick=()=>openItem('cat');
@@ -697,6 +768,53 @@ document.getElementById('zeroBtn').onclick=()=>{
 /* ============ INÍCIO ============ */
 save();
 go('cal');
+</script>
+<!-- MODAL INSTALAR (iPhone/iPad) -->
+<div class="modal-bg" id="modalInstall">
+  <div class="modal">
+    <h2>Instalar GESTORXP</h2>
+    <div class="install-hint">
+      No iPhone, o Safari não instala por botão. Faça assim:
+      <ol>
+        <li>Toque no botão <b>Compartilhar</b> (quadrado com seta).</li>
+        <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+        <li>Confirme em <b>Adicionar</b>.</li>
+      </ol>
+    </div>
+    <div class="modal-actions"><button class="btn primary" data-close>Entendi</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== MODO INSTALAR (PWA) ===== */
+document.querySelectorAll('#modalInstall [data-close]').forEach(b=>b.onclick=()=>document.getElementById('modalInstall').classList.remove('open'));
+document.getElementById('modalInstall').onclick=e=>{if(e.target.id==='modalInstall')e.target.classList.remove('open');};
+let deferredPrompt = null;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if(!isStandalone) installBtn.style.display = 'inline-flex';
+});
+installBtn.addEventListener('click', async () => {
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = 'none';
+  } else if(isIOS){
+    document.getElementById('modalInstall').classList.add('open');
+  }
+});
+window.addEventListener('appinstalled', () => { installBtn.style.display = 'none'; });
+if(isIOS && !isStandalone) installBtn.style.display = 'inline-flex';
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>
