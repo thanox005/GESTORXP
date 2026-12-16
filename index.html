@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GESTORXP</title>
 <meta name="theme-color" content="#0f172a">
 <meta name="description" content="GESTORXP - controle financeiro com calendário, planilha e lançamentos parcelados">
@@ -172,6 +172,72 @@
   .sync.ok{color:var(--income)} .sync.err{color:var(--expense)}
   .install-hint{font-size:14px;line-height:1.5}
   .install-hint ol{padding-left:18px;margin-top:8px}
+
+  /* ===== BARRA DE ABAS (celular) ===== */
+  .lbl-mob{display:none}
+  .tabbar{display:none}
+  @media(max-width:760px){
+    .lbl-desk{display:none}
+    .lbl-mob{display:inline}
+    body{display:block;background:var(--bg);-webkit-tap-highlight-color:transparent}
+    .side{display:none}
+    main{padding:0 0 calc(72px + env(safe-area-inset-bottom)) 0;min-height:100vh}
+    header.top{position:sticky;top:0;z-index:20;margin:0;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+      background:var(--surface);border-bottom:1px solid var(--border);gap:6px;flex-wrap:nowrap}
+    header.top h1{display:none}
+    .month-nav{flex:1;justify-content:center}
+    .month-nav span{min-width:0;font-size:14px;text-transform:capitalize;white-space:nowrap}
+    .month-nav .btn{min-width:36px;min-height:36px;padding:0 8px}
+    #accSel{display:none}
+    #themeBtn{min-height:36px;padding:0 10px}
+    #installBtn{display:none!important}
+    .sync{display:none}
+    #newBtn{min-height:36px;min-width:40px;padding:0 12px;font-size:20px;line-height:1}
+    .view{padding:10px 10px 0}
+    .card{padding:12px;margin-bottom:10px;border-radius:14px}
+    .card h3{font-size:12px;margin-bottom:8px}
+    .kpis{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+    .kpi .value{font-size:17px;margin:4px 0 2px}
+    .kpi .label{font-size:10px}
+    .kpi .delta{font-size:10px}
+    .charts{grid-template-columns:1fr;gap:10px}
+    .chart-box{height:200px}
+    .cal-head div{font-size:10px;padding:2px 0}
+    .cal-grid,.cal-head{gap:3px}
+    .cell{min-height:52px;padding:4px 3px;border-radius:8px;gap:2px}
+    .dn{width:22px;height:22px;font-size:11px}
+    .dots i{width:6px;height:6px}
+    .dp-head{padding:12px 14px;font-size:14px;min-height:0;border-radius:12px 12px 0 0}
+    .dp-body{padding:10px}
+    .dp-sum{font-size:12px;gap:10px;margin-bottom:8px}
+    .item{padding:10px;margin-bottom:8px}
+    .item-name{font-size:14px}
+    .amt{font-size:14px}
+    .item-actions .btn{min-width:0;flex:1}
+    .btn{min-height:40px;padding:8px 12px;font-size:14px}
+    .btn.sm{min-height:34px;padding:6px 10px;font-size:13px}
+    .day-panel{margin-top:10px}
+    #sheetCard .table-wrap{max-height:none}
+    .table-wrap{max-height:calc(100vh - 230px)}
+    .filters{gap:6px;margin-bottom:8px}
+    .filters input[type=search]{min-width:100%}
+    .filters select{flex:1}
+    .filters .btn{flex:1}
+    th,td{padding:8px 6px;font-size:12px}
+    #sheetCard table th:nth-child(2),#sheetCard table td:nth-child(2){white-space:normal;min-width:110px}
+    .cfg-grid{gap:10px}
+    .modal{max-width:none;width:100%;border-radius:18px 18px 0 0;position:fixed;bottom:0;max-height:88vh}
+    .modal-bg{align-items:flex-end;padding:0}
+    .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.92);
+      backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);
+      border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+    body.dark .tabbar{background:rgba(17,26,46,.92)}
+    .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+      background:none;border:none;color:var(--muted);font-size:10px;font-weight:600;min-height:50px;cursor:pointer;touch-action:manipulation;border-radius:10px}
+    .tab .ti{font-size:20px;line-height:1}
+    .tab.active{color:var(--primary)}
+    .tab:active{background:var(--surface2)}
+  }
 </style>
 </head>
 <body>
@@ -208,7 +274,7 @@
     <select class="sel" id="accSel" title="Conta"></select>
     <button class="btn" id="installBtn" style="display:none">📲 Instalar app</button>
     <button class="btn" id="themeBtn">🌙</button>
-    <button class="btn primary" id="newBtn">+ Lançamento</button>
+    <button class="btn primary" id="newBtn"><span class="lbl-desk">+ Lançamento</span><span class="lbl-mob">+</span></button>
   </header>
 
   <!-- CALENDÁRIO -->
@@ -294,6 +360,13 @@
     </div>
   </section>
 </main>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-view="cal"><span class="ti">📅</span><span>Calendário</span></button>
+  <button class="tab" data-view="dash"><span class="ti">📊</span><span>Painel</span></button>
+  <button class="tab" data-view="lanc"><span class="ti">🧾</span><span>Lançamentos</span></button>
+  <button class="tab" data-view="cfg"><span class="ti">⚙️</span><span>Ajustes</span></button>
+</nav>
 
 <!-- MODAL LANÇAMENTO -->
 <div class="modal-bg" id="modalForm">
@@ -457,7 +530,7 @@ function renderDay(){
 }
 
 /* ============ PLANILHA DO MÊS ============ */
-let sheetOpen=true;
+let sheetOpen=window.innerWidth>760;
 function renderSheet(){
   const card=document.getElementById('sheetCard');
   card.style.display=U.view==='cal'?'block':'none';
@@ -573,7 +646,7 @@ function renderAll(){
 function go(v){
   U.view=v;
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='view-'+v));
-  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  document.querySelectorAll('.nav-item,.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   renderAll();
 }
 
@@ -721,7 +794,7 @@ function exportCsv(){
 function closeModals(){document.querySelectorAll('.modal-bg').forEach(m=>m.classList.remove('open'));}
 
 /* ============ EVENTOS ============ */
-document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>go(b.dataset.view));
+document.querySelectorAll('.nav-item,.tab').forEach(b=>b.onclick=()=>go(b.dataset.view));
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{
   const n=parseInt(b.dataset.nav);
   U.ym=n===0?ymOf(todayS()):addYM(U.ym,n);

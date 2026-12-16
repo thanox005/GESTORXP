@@ -1,4 +1,4 @@
-const CACHE = 'gestorxp-v4';
+const CACHE = 'gestorxp-v5';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 const CDN = 'https://cdnjs.cloudflare.com/';
 
