@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GESTORXP">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{--bg:#f3f5f9;--surface:#fff;--surface2:#f8fafc;--border:#e3e8ef;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--side:#0f172a;--side-text:#cbd5e1;--shadow:0 1px 3px rgba(16,24,40,.08)}
   body.dark{--bg:#0b1220;--surface:#111a2e;--surface2:#16223b;--border:#22304d;--text:#e5e7eb;--muted:#94a3b8;--primary:#3b82f6;--shadow:none}
@@ -159,11 +160,29 @@
   td{padding:12px 10px}
   .sheet-toggle{min-width:120px}
   @media(max-width:700px){.cell{min-height:70px}.cell > *{pointer-events:none}.dn{width:24px;height:24px}}
+  .login-ov{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .login-ov.hidden{display:none}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:360px;text-align:center}
+  .login-box .brand{color:var(--text);font-weight:800;font-size:24px;margin-bottom:8px}
+  .login-box .brand b{color:#3b82f6}
+  .login-box p{color:var(--muted);margin:10px 0 18px;font-size:14px}
+  #gBtn{display:flex;justify-content:center;min-height:44px}
+  #loginErr{color:var(--expense);min-height:20px;font-size:13px}
+  .sync{font-size:12px;color:var(--muted);white-space:nowrap}
+  .sync.ok{color:var(--income)} .sync.err{color:var(--expense)}
   .install-hint{font-size:14px;line-height:1.5}
   .install-hint ol{padding-left:18px;margin-top:8px}
 </style>
 </head>
 <body>
+<div class="login-ov" id="loginOv">
+  <div class="login-box">
+    <div class="brand">GESTOR<b>XP</b></div>
+    <p id="loginMsg">Entre com sua conta Google para acessar seus dados.</p>
+    <div id="gBtn"></div>
+    <p id="loginErr"></p>
+  </div>
+</div>
 
 <aside class="side">
   <div class="brand">GESTOR<b>XP</b></div>
@@ -182,6 +201,7 @@
       <button class="btn sm" data-nav="1">›</button>
       <button class="btn sm" data-nav="0">Hoje</button>
     </div>
+    <span class="sync" id="syncStatus"></span>
     <select class="sel" id="accSel" title="Conta"></select>
     <button class="btn" id="installBtn" style="display:none">📲 Instalar app</button>
     <button class="btn" id="themeBtn">🌙</button>
@@ -353,7 +373,7 @@ const longDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,
 const shortDate=s=>{const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.tx&&d.cats&&d.accs)return d;}catch(e){}return null;}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+function save(){localStorage.setItem(KEY,JSON.stringify(S));queuePush();}
 let S=load()||{cats:DEF_CATS.map(([n,c])=>({id:'c_'+uid(),name:n,color:c})),accs:[{id:'a_'+uid(),name:'Conta principal'}],tx:[]};
 let U={view:'cal',ym:ymOf(todayS()),acc:'',selDate:null,type:'despesa',editId:null,sortKey:'date',sortDir:1,delId:null,itemKind:null,itemId:null};
 const charts={};
@@ -764,6 +784,72 @@ document.getElementById('importFile').onchange=e=>{
 document.getElementById('zeroBtn').onclick=()=>{
   if(confirm('Apagar TODOS os lançamentos? Categorias e contas são mantidas.')){S.tx=[];U.selDate=null;save();renderAll();}
 };
+
+/* ============ NUVEM (Apps Script + login Google) ============ */
+const API_URL='COLE_A_URL_DO_APPS_SCRIPT_AQUI';
+const GOOGLE_CLIENT_ID='COLE_O_CLIENT_ID_AQUI.apps.googleusercontent.com';
+let idToken=null, userEmail='', pushTimer=null, pushing=false, pendingPush=false;
+
+function setSync(state,text){const el=document.getElementById('syncStatus');el.className='sync '+(state||'');el.textContent=text||'';}
+function emailFromToken(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).email||'';}catch(e){return '';}}
+function showLogin(msg){
+  document.getElementById('loginOv').classList.remove('hidden');
+  if(msg)document.getElementById('loginMsg').textContent=msg;
+}
+function api(action,payload){
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({token:idToken,action,payload})}).then(r=>r.json());
+}
+function queuePush(){
+  if(!idToken)return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(pushNow,700);
+}
+function pushNow(){
+  if(!idToken)return;
+  if(pushing){pendingPush=true;return;}
+  pushing=true;setSync('','Salvando...');
+  api('save',{cats:S.cats,accs:S.accs,tx:S.tx}).then(r=>{
+    if(r.ok)setSync('ok','● Salvo na nuvem');
+    else{setSync('err','Erro ao salvar');if(/token/i.test(r.error||''))showLogin('Sua sessão expirou. Entre novamente.');}
+  }).catch(()=>setSync('err','Sem conexão: salvo só neste aparelho'))
+  .finally(()=>{pushing=false;if(pendingPush){pendingPush=false;pushNow();}});
+}
+function pullData(){
+  setSync('','Carregando...');
+  api('load').then(r=>{
+    if(!r.ok){
+      setSync('err','Erro ao carregar');
+      if(/token/i.test(r.error||''))showLogin('Sua sessão expirou. Entre novamente.');
+      return;
+    }
+    if(r.data){
+      S=r.data;localStorage.setItem(KEY,JSON.stringify(S));
+      renderAll();setSync('ok','● Sincronizado');
+    }else{
+      // primeira vez na nuvem: envia o que existe neste aparelho
+      setSync('ok','● Sincronizado');pushNow();
+    }
+  }).catch(()=>setSync('err','Sem conexão: usando dados locais'));
+}
+function onCredential(resp){
+  idToken=resp.credential;
+  userEmail=emailFromToken(idToken);
+  document.getElementById('loginOv').classList.add('hidden');
+  pullData();
+}
+function startGoogle(){
+  if(GOOGLE_CLIENT_ID.startsWith('COLE_')||API_URL.startsWith('COLE_')){
+    document.getElementById('loginErr').textContent='Configure API_URL e GOOGLE_CLIENT_ID no index.html.';
+    return;
+  }
+  google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onCredential,auto_select:true});
+  google.accounts.id.renderButton(document.getElementById('gBtn'),{theme:'filled_blue',size:'large',text:'signin_with',locale:'pt-BR',width:280});
+}
+function waitGoogle(){
+  if(window.google&&google.accounts){startGoogle();}else{setTimeout(waitGoogle,200);}
+}
+waitGoogle();
 
 /* ============ INÍCIO ============ */
 save();
