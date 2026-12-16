@@ -12,7 +12,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GESTORXP">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{--bg:#f3f5f9;--surface:#fff;--surface2:#f8fafc;--border:#e3e8ef;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--side:#0f172a;--side-text:#cbd5e1;--shadow:0 1px 3px rgba(16,24,40,.08)}
   body.dark{--bg:#0b1220;--surface:#111a2e;--surface2:#16223b;--border:#22304d;--text:#e5e7eb;--muted:#94a3b8;--primary:#3b82f6;--shadow:none}
@@ -166,7 +165,8 @@
   .login-box .brand{color:var(--text);font-weight:800;font-size:24px;margin-bottom:8px}
   .login-box .brand b{color:#3b82f6}
   .login-box p{color:var(--muted);margin:10px 0 18px;font-size:14px}
-  #gBtn{display:flex;justify-content:center;min-height:44px}
+  .login-in{width:100%;margin-bottom:10px;font-size:16px}
+  .login-btn{width:100%;margin-bottom:8px}
   #loginErr{color:var(--expense);min-height:20px;font-size:13px}
   .sync{font-size:12px;color:var(--muted);white-space:nowrap}
   .sync.ok{color:var(--income)} .sync.err{color:var(--expense)}
@@ -178,8 +178,11 @@
 <div class="login-ov" id="loginOv">
   <div class="login-box">
     <div class="brand">GESTOR<b>XP</b></div>
-    <p id="loginMsg">Entre com sua conta Google para acessar seus dados.</p>
-    <div id="gBtn"></div>
+    <p id="loginMsg">Entre com seu usuário e senha.</p>
+    <input id="lUser" placeholder="Usuário (só letras)" autocomplete="username" class="login-in">
+    <input id="lPass" type="password" placeholder="Senha (4 a 8 números)" autocomplete="current-password" inputmode="numeric" class="login-in">
+    <button class="btn primary login-btn" id="btnLogin">Entrar</button>
+    <button class="btn login-btn" id="btnRegister">Criar conta</button>
     <p id="loginErr"></p>
   </div>
 </div>
@@ -284,6 +287,7 @@
         <button class="btn" id="exportJson">⬇ Backup</button>
         <button class="btn" id="importBtn">⬆ Restaurar backup</button>
         <input type="file" id="importFile" accept="application/json" hidden>
+        <button class="btn" id="logoutBtn">Sair da conta</button>
         <button class="btn danger" id="zeroBtn">Zerar todos os lançamentos</button>
       </div>
       <p class="hint" style="margin-top:10px">Os dados ficam salvos neste navegador. Faça backup antes de trocar de aparelho.</p>
@@ -785,33 +789,44 @@ document.getElementById('zeroBtn').onclick=()=>{
   if(confirm('Apagar TODOS os lançamentos? Categorias e contas são mantidas.')){S.tx=[];U.selDate=null;save();renderAll();}
 };
 
-/* ============ NUVEM (Apps Script + login Google) ============ */
+/* ============ NUVEM (Apps Script + usuário e senha) ============ */
 const API_URL='https://script.google.com/macros/s/AKfycbzRSizrQPUVEi3_Nf53LMKGEUgFrC20gXnCs1CFsoP16HEUi6Xq7aMP3i3byVpwxEzWCw/exec';
-const GOOGLE_CLIENT_ID='COLE_O_CLIENT_ID_AQUI.apps.googleusercontent.com';
-let idToken=null, userEmail='', pushTimer=null, pushing=false, pendingPush=false;
+let token=localStorage.getItem('gestorxp_token')||null;
+let currentUser=localStorage.getItem('gestorxp_user')||'';
+let pushTimer=null, pushing=false, pendingPush=false;
 
 function setSync(state,text){const el=document.getElementById('syncStatus');el.className='sync '+(state||'');el.textContent=text||'';}
-function emailFromToken(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).email||'';}catch(e){return '';}}
 function showLogin(msg){
   document.getElementById('loginOv').classList.remove('hidden');
   if(msg)document.getElementById('loginMsg').textContent=msg;
+  document.getElementById('lUser').focus();
+}
+function hideLogin(){document.getElementById('loginOv').classList.add('hidden');document.getElementById('loginErr').textContent='';}
+function sessionLost(err){
+  return /sess[aã]o/i.test(err||'');
+}
+function expireSession(){
+  token=null;currentUser='';
+  localStorage.removeItem('gestorxp_token');localStorage.removeItem('gestorxp_user');
+  showLogin('Sua sessão expirou. Entre novamente.');
 }
 function api(action,payload){
   return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify({token:idToken,action,payload})}).then(r=>r.json());
+    body:JSON.stringify(Object.assign({action,token},payload||{}))}).then(r=>r.json());
 }
 function queuePush(){
-  if(!idToken)return;
+  if(!token)return;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(pushNow,700);
 }
 function pushNow(){
-  if(!idToken)return;
+  if(!token)return;
   if(pushing){pendingPush=true;return;}
   pushing=true;setSync('','Salvando...');
-  api('save',{cats:S.cats,accs:S.accs,tx:S.tx}).then(r=>{
+  api('save',{payload:{cats:S.cats,accs:S.accs,tx:S.tx}}).then(r=>{
     if(r.ok)setSync('ok','● Salvo na nuvem');
-    else{setSync('err','Erro ao salvar');if(/token/i.test(r.error||''))showLogin('Sua sessão expirou. Entre novamente.');}
+    else if(sessionLost(r.error))expireSession();
+    else setSync('err','Erro ao salvar');
   }).catch(()=>setSync('err','Sem conexão: salvo só neste aparelho'))
   .finally(()=>{pushing=false;if(pendingPush){pendingPush=false;pushNow();}});
 }
@@ -819,9 +834,8 @@ function pullData(){
   setSync('','Carregando...');
   api('load').then(r=>{
     if(!r.ok){
-      setSync('err','Erro ao carregar');
-      if(/token/i.test(r.error||''))showLogin('Sua sessão expirou. Entre novamente.');
-      return;
+      if(sessionLost(r.error))return expireSession();
+      setSync('err','Erro ao carregar');return;
     }
     if(r.data){
       S=r.data;localStorage.setItem(KEY,JSON.stringify(S));
@@ -832,24 +846,39 @@ function pullData(){
     }
   }).catch(()=>setSync('err','Sem conexão: usando dados locais'));
 }
-function onCredential(resp){
-  idToken=resp.credential;
-  userEmail=emailFromToken(idToken);
-  document.getElementById('loginOv').classList.add('hidden');
-  pullData();
-}
-function startGoogle(){
-  if(GOOGLE_CLIENT_ID.startsWith('COLE_')||API_URL.startsWith('COLE_')){
-    document.getElementById('loginErr').textContent='Configure API_URL e GOOGLE_CLIENT_ID no index.html.';
-    return;
+function authenticate(register){
+  const user=document.getElementById('lUser').value.trim().toLowerCase();
+  const pass=document.getElementById('lPass').value;
+  const err=document.getElementById('loginErr');
+  err.textContent='';
+  if(!user||!pass){err.textContent='Informe usuário e senha.';return;}
+  if(register){
+    if(!/^[a-z]{3,30}$/.test(user)){err.textContent='Usuário: de 3 a 30 letras, sem acentos, números ou símbolos.';return;}
+    if(!/^\d{4,8}$/.test(pass)){err.textContent='Senha: somente números, de 4 a 8 dígitos.';return;}
   }
-  google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onCredential,auto_select:true});
-  google.accounts.id.renderButton(document.getElementById('gBtn'),{theme:'filled_blue',size:'large',text:'signin_with',locale:'pt-BR',width:280});
+  const btn=document.getElementById('btnLogin');btn.disabled=true;
+  api(register?'register':'login',{user,pass}).then(r=>{
+    if(!r.ok){err.textContent=r.error||'Não foi possível entrar.';return;}
+    token=r.token;currentUser=r.user;
+    localStorage.setItem('gestorxp_token',token);localStorage.setItem('gestorxp_user',currentUser);
+    document.getElementById('lPass').value='';
+    hideLogin();pullData();
+  }).catch(()=>{err.textContent='Sem conexão com o servidor.';})
+  .finally(()=>{btn.disabled=false;});
 }
-function waitGoogle(){
-  if(window.google&&google.accounts){startGoogle();}else{setTimeout(waitGoogle,200);}
-}
-waitGoogle();
+document.getElementById('btnLogin').onclick=()=>authenticate(false);
+document.getElementById('btnRegister').onclick=()=>authenticate(true);
+document.getElementById('lPass').addEventListener('keydown',e=>{if(e.key==='Enter')authenticate(false);});
+document.getElementById('logoutBtn').onclick=()=>{
+  if(!confirm('Sair desta conta? Os dados continuam salvos na nuvem.'))return;
+  const t=token;
+  localStorage.removeItem('gestorxp_token');localStorage.removeItem('gestorxp_user');localStorage.removeItem(KEY);
+  if(t)api('logout',{}).catch(()=>{});
+  location.reload();
+};
+
+// início: se já tem sessão, carrega; senão, pede login
+if(token){hideLogin();pullData();}else{showLogin();}
 
 /* ============ INÍCIO ============ */
 save();
