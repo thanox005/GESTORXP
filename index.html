@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="GESTORXP">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-  :root{--bg:#f3f5f9;--surface:#fff;--surface2:#f8fafc;--border:#e3e8ef;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--side:#0f172a;--side-text:#cbd5e1;--shadow:0 1px 3px rgba(16,24,40,.08)}
-  body.dark{--bg:#0b1220;--surface:#111a2e;--surface2:#16223b;--border:#22304d;--text:#e5e7eb;--muted:#94a3b8;--primary:#3b82f6;--shadow:none}
+  :root{--bg:#f3f5f9;--surface:#fff;--surface2:#f8fafc;--border:#e3e8ef;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--warn-t:#b45309;--exp-t:#b91c1c;--side:#0f172a;--side-text:#cbd5e1;--shadow:0 1px 3px rgba(16,24,40,.08)}
+  body.dark{--bg:#0b1220;--surface:#111a2e;--surface2:#16223b;--border:#22304d;--text:#e5e7eb;--muted:#94a3b8;--primary:#3b82f6;--warn-t:#fbbf24;--exp-t:#fca5a5;--shadow:none}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px;display:flex;min-height:100vh}
   button,select,input{font:inherit;color:inherit}
@@ -100,6 +100,27 @@
   /* PAINEL */
   .list-pend .row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer}
   .list-pend .row:last-child{border:none}
+  /* LIMITES [v6] */
+  .lim{display:block;width:100%;background:none;border:none;border-bottom:1px solid var(--border);padding:11px 0;text-align:left;cursor:pointer;min-height:44px}
+  .lim:last-child{border:none}
+  .lim-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .lim-nome{display:flex;align-items:center;gap:7px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+  .lim-nome .dot{flex:none}
+  .lim-pct{font-weight:700;white-space:nowrap}
+  .lim-bar{display:flex;height:9px;border-radius:9px;background:var(--border);overflow:hidden;margin:7px 0 6px}
+  .lim-bar i{display:block;height:100%;background:var(--income)}
+  .lim-bar i+i{opacity:.45}
+  .lim.perto .lim-bar i{background:var(--warn)}
+  .lim.passou .lim-bar i{background:var(--expense)}
+  .lim-sub{font-size:12px;color:var(--muted);line-height:1.4}
+  .perto .lim-pct,.perto .lim-sub b{color:var(--warn-t)}
+  .passou .lim-pct,.passou .lim-sub b{color:var(--exp-t)}
+  .lim-aviso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--warn);background:rgba(245,158,11,.12);border-radius:12px;padding:10px 12px;margin-bottom:12px;cursor:pointer;line-height:1.4;min-height:44px;overflow-wrap:anywhere}
+  .lim-aviso.passou{border-color:var(--expense);background:rgba(239,68,68,.1)}
+  .lim-aviso span:nth-child(2){flex:1;min-width:0}
+  .lim-form{display:none;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.4;background:var(--surface2);border:1px solid var(--border);overflow-wrap:anywhere}
+  .lim-form.perto{border-color:var(--warn);background:rgba(245,158,11,.12)}
+  .lim-form.passou{border-color:var(--expense);background:rgba(239,68,68,.1)}
   /* MODAIS */
   .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
   .modal-bg.open{display:flex}
@@ -279,6 +300,7 @@
 
   <!-- CALENDÁRIO -->
   <section class="view active" id="view-cal">
+    <div id="limAviso"></div>
     <div class="card" style="padding:12px">
       <div id="calWrap"></div>
     </div>
@@ -294,6 +316,10 @@
   <!-- PAINEL -->
   <section class="view" id="view-dash">
     <div class="grid kpis" id="kpis"></div>
+    <div class="card" style="margin-top:14px">
+      <h3><span>Limites por categoria (mês)</span> <button class="btn sm" id="limBtn">Definir limites</button></h3>
+      <div id="limList"></div>
+    </div>
     <div class="grid charts" style="margin-top:14px">
       <div class="card">
         <h3>Evolução (12 meses até o mês selecionado)</h3>
@@ -377,15 +403,16 @@
       <button type="button" data-t="receita">Receita</button>
     </div>
     <div class="form-grid">
-      <label class="full">Nome<input id="fDesc" placeholder="Ex.: Aluguel"></label>
+      <label class="full">Nome<input id="fDesc" maxlength="200" placeholder="Ex.: Aluguel"></label>
       <label>Valor (R$)<input id="fVal" type="number" step="0.01" min="0"></label>
       <label>Data<input id="fDate" type="date"></label>
       <label>Categoria<select id="fCatF" class="sel"></select></label>
       <label>Conta<select id="fAccF" class="sel"></select></label>
+      <div class="full lim-form" id="fLim" role="status"></div>
       <label>Quantidade de meses<input id="fRep" type="number" min="1" max="120" value="1"></label>
       <label class="check full"><input type="checkbox" id="fParc"> Parcelado: o valor informado é o TOTAL, dividido pelos meses</label>
       <label class="check full"><input type="checkbox" id="fPaid"> Já está pago</label>
-      <label class="full">Observação<input id="fNote" placeholder="Opcional"></label>
+      <label class="full">Observação<input id="fNote" maxlength="2000" placeholder="Opcional"></label>
       <div class="full hint" id="scopeWrap" style="display:none">
         <b>Aplicar nome, valor, categoria, conta e observação em:</b>
         <div class="radio-col" style="margin-top:6px">
@@ -420,8 +447,10 @@
   <div class="modal">
     <h2 id="itemTitle"></h2>
     <div class="form-grid">
-      <label class="full">Nome<input id="iName"></label>
+      <label class="full">Nome<input id="iName" maxlength="80"></label>
       <label id="iColorWrap">Cor<input id="iColor" type="color" value="#3b82f6" style="height:38px;padding:2px"></label>
+      <label class="full" id="iLimWrap">Limite de gasto por mês (R$)<input id="iLim" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Vazio = sem limite">
+        <span class="hint" id="iLimDica"></span></label>
     </div>
     <div class="modal-actions">
       <button class="btn" data-close>Cancelar</button>
@@ -450,8 +479,10 @@ const longDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,
 const shortDate=s=>{const [y,m,d]=s.split('-');return `${d}/${m}/${y}`;};
 
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.tx&&d.cats&&d.accs)return d;}catch(e){}return null;}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));queuePush();}
-let S=load()||{cats:DEF_CATS.map(([n,c])=>({id:'c_'+uid(),name:n,color:c})),accs:[{id:'a_'+uid(),name:'Conta principal'}],tx:[]};
+function guarda(){localStorage.setItem(KEY,JSON.stringify(S));}
+function save(){guarda();queuePush();}
+const padrao=()=>({cats:DEF_CATS.map(([n,c])=>({id:'c_'+uid(),name:n,color:c})),accs:[{id:'a_'+uid(),name:'Conta principal'}],tx:[]});
+let S=load()||padrao();
 let U={view:'cal',ym:ymOf(todayS()),acc:'',selDate:null,type:'despesa',editId:null,sortKey:'date',sortDir:1,delId:null,itemKind:null,itemId:null};
 const charts={};
 
@@ -463,6 +494,52 @@ const txMonth=ym=>S.tx.filter(t=>t.date.startsWith(ym)&&(!U.acc||t.acc===U.acc))
 function totals(list){const rec=list.filter(t=>t.type==='receita').reduce((s,t)=>s+t.amount,0);const desp=list.filter(t=>t.type==='despesa').reduce((s,t)=>s+t.amount,0);return{rec,desp,saldo:rec-desp};}
 function seriesFrom(t){if(!t.grp)return[t];return S.tx.filter(x=>x.grp===t.grp&&x.date>=t.date).sort((a,b)=>a.date<b.date?-1:1);}
 function scopeItems(t,scope){if(!t.grp||scope==='one')return[t];const all=S.tx.filter(x=>x.grp===t.grp);if(scope==='future')return all.filter(x=>x.date>=t.date);return all;}
+
+/* ============ LIMITE POR CATEGORIA [v6] ============
+   Fica dentro da própria categoria (campo lim), então vai para a nuvem sem mudar o servidor.
+   Conta toda despesa do mês, paga ou não, somando todas as contas. */
+const AVISO_PCT=80; // avisa a partir de 80% do limite
+const cent=v=>Math.round((Number(v)||0)*100);
+const limDe=c=>{const v=Number(c&&c.lim);return v>0&&isFinite(v)?v:0;};
+const nivel=(gasto,lim)=>cent(gasto)>cent(lim)?'passou':cent(gasto)*100>=cent(lim)*AVISO_PCT?'perto':'ok';
+const pctDe=(gasto,lim)=>Math.floor(cent(gasto)*100/cent(lim));
+const mesNome=ym=>ymLabel(ym).split(' ')[0];
+function gastoCat(cat,ym,fora){let pago=0,falta=0;S.tx.forEach(t=>{if(t.cat===cat&&t.type==='despesa'&&t.id!==fora&&t.date.startsWith(ym)){if(t.paid)pago+=cent(t.amount);else falta+=cent(t.amount);}});return{pago:pago/100,falta:falta/100,total:(pago+falta)/100};}
+function limitesDo(ym){
+  return S.cats.filter(limDe).map(c=>{const g=gastoCat(c.id,ym),lim=limDe(c);return{c,lim,...g,nv:nivel(g.total,lim),pct:pctDe(g.total,lim)};}).sort((a,b)=>b.total/b.lim-a.total/a.lim);
+}
+function sobra(total,lim){const d=(cent(lim)-cent(total))/100;return d<0?`Passou ${fmt(-d)}`:d?`Restam ${fmt(d)}`:'Chegou ao limite';}
+function renderLimites(){
+  const l=limitesDo(U.ym);
+  document.getElementById('limBtn').style.display=l.length?'none':'';
+  document.getElementById('limList').innerHTML=l.length?l.map(x=>{
+    const base=Math.max(x.total,x.lim);
+    return `<button class="lim ${x.nv}" data-ecat="${esc(x.c.id)}" title="Mudar o limite">
+      <span class="lim-top"><span class="lim-nome"><span class="dot" style="background:${esc(x.c.color)}"></span>${esc(x.c.name)}</span><span class="lim-pct">${x.nv==='ok'?'':'⚠ '}${x.pct}%</span></span>
+      <span class="lim-bar"><i style="width:${x.pago/base*100}%"></i><i style="width:${x.falta/base*100}%"></i></span>
+      <span class="lim-sub"><b>${sobra(x.total,x.lim)}</b> · ${fmt(x.total)} de ${fmt(x.lim)}${x.falta?` · ${fmt(x.falta)} ainda a pagar`:''}</span></button>`;}).join('')
+    +`<div class="hint" style="margin-top:8px">Conta despesas pagas e pendentes${U.acc?', de todas as contas':''}. Toque para mudar o limite.</div>`
+    :'<div class="hint">Diga quanto quer gastar por mês em cada categoria, e o app avisa ao chegar em '+AVISO_PCT+'%.</div>';
+}
+function renderAviso(){ // no calendário, só mês atual ou futuro e só quando precisa
+  const l=U.ym<ymOf(todayS())?[]:limitesDo(U.ym).filter(x=>x.nv!=='ok'),x=l[0];
+  document.getElementById('limAviso').innerHTML=x?`<button class="lim-aviso ${x.nv}" data-limites><span>⚠️</span><span><b>${esc(x.c.name)}: ${x.pct}% do limite.</b> ${sobra(x.total,x.lim)} em ${mesNome(U.ym)}.${l.length>1?` E mais ${l.length-1} ${l.length>2?'categorias':'categoria'}.`:''}</span><span>›</span></button>`:'';
+}
+function avisoForm(){ // antes de salvar: como a categoria fica com este lançamento
+  const el=document.getElementById('fLim'),g=i=>document.getElementById(i);
+  const c=S.cats.find(x=>x.id===g('fCatF').value),lim=limDe(c),dt=g('fDate').value;
+  el.style.display='none';el.innerHTML='';
+  if(!lim||U.type!=='despesa'||!dt)return;
+  const n=Math.max(1,Math.min(120,parseInt(g('fRep').value)||1)),v=parseFloat(g('fVal').value),ym=ymOf(dt);
+  const este=v>0?(g('fParc').checked&&!U.editId&&n>1?splitAmount(v,n)[0]:round2(v)):0;
+  const total=(cent(gastoCat(c.id,ym,U.editId).total)+cent(este))/100,nv=nivel(total,lim);
+  el.className='full lim-form '+nv;el.style.display='block';
+  el.innerHTML=`${nv==='ok'?'':'⚠️ '}<b>${sobra(total,lim)}</b> em ${esc(c.name)}, em ${mesNome(ym)}${este?', com este lançamento':''} (${pctDe(total,lim)}% de ${fmt(lim)}).`;
+}
+function mediaCat(id){ // últimos 3 meses fechados, só os que tiveram gasto
+  const v=[1,2,3].map(i=>gastoCat(id,addYM(ymOf(todayS()),-i)).total).filter(x=>x>0);
+  return v.length?round2(v.reduce((a,b)=>a+b,0)/v.length):0;
+}
 
 /* ============ CALENDÁRIO ============ */
 function renderCal(withSheet=true){
@@ -489,6 +566,7 @@ function renderCal(withSheet=true){
   }
   h+='</div>';
   document.getElementById('calWrap').innerHTML=h;
+  renderAviso();
   renderDay();
   if(withSheet)renderSheet();
 }
@@ -569,6 +647,7 @@ function renderDash(){
     <div class="card kpi"><div class="label">Saldo</div><div class="value ${cur.saldo>=0?'up':'down'}">${fmt(cur.saldo)}</div><div class="delta">${cur.rec?((cur.saldo/cur.rec)*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'% das receitas':'—'}</div></div>
     <div class="card kpi"><div class="label">A pagar</div><div class="value" style="color:var(--warn)">${fmt(pend)}</div><div class="delta">Despesas não marcadas como pagas</div></div>`;
 
+  renderLimites(); // antes dos gráficos, que podem faltar sem internet
   const months=[];for(let i=11;i>=0;i--)months.push(addYM(U.ym,-i));
   const ser=months.map(m=>{const t=totals(S.tx.filter(x=>x.date.startsWith(m)&&(!U.acc||x.acc===U.acc)));return t;});
   mk('chEvo',{type:'bar',data:{labels:months.map(m=>{const [y,mm]=m.split('-');return new Date(y,mm-1,1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','');}),
@@ -585,7 +664,8 @@ function renderDash(){
   const up=S.tx.filter(t=>t.type==='despesa'&&!t.paid&&t.date>=today&&(!U.acc||t.acc===U.acc)).sort((a,b)=>a.date<b.date?-1:1).slice(0,10);
   document.getElementById('pendList').innerHTML=up.length?up.map(t=>`<div class="row" data-goto="${t.date}"><span>${shortDate(t.date)} · ${esc(t.desc)}</span><b class="down">${fmt(t.amount)}</b></div>`).join(''):'<div class="empty">Nenhuma despesa pendente futura.</div>';
 }
-function mk(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg);}
+function mk(id,cfg){if(typeof Chart==='undefined')return; // sem internet o gráfico pode não ter vindo: o resto do painel segue
+  if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg);}
 
 /* ============ TABELA ============ */
 function renderTable(){
@@ -619,7 +699,7 @@ function renderTable(){
 
 /* ============ CONFIG ============ */
 function renderConfig(){
-  document.getElementById('catList').innerHTML=S.cats.map(c=>`<div class="row-item"><span class="dot" style="background:${c.color}"></span><div class="grow"><b>${esc(c.name)}</b></div>
+  document.getElementById('catList').innerHTML=S.cats.map(c=>`<div class="row-item"><span class="dot" style="background:${c.color}"></span><div class="grow"><b>${esc(c.name)}</b>${limDe(c)?`<div class="hint">Limite de ${fmt(limDe(c))} por mês</div>`:''}</div>
     <button class="btn sm" data-ecat="${c.id}">Editar</button><button class="btn sm danger" data-dcat="${c.id}">×</button></div>`).join('');
   document.getElementById('accList').innerHTML=S.accs.map(a=>`<div class="row-item"><div class="grow"><b>${esc(a.name)}</b><div class="hint">${S.tx.filter(t=>t.acc===a.id).length} lançamento(s)</div></div>
     <button class="btn sm" data-eacc="${a.id}">Editar</button><button class="btn sm danger" data-dacc="${a.id}">×</button></div>`).join('');
@@ -651,7 +731,7 @@ function go(v){
 }
 
 /* ============ FORMULÁRIO ============ */
-function setType(tp){U.type=tp;document.querySelectorAll('#modalForm .seg button').forEach(b=>{b.classList.remove('on','receita','despesa');if(b.dataset.t===tp)b.classList.add('on',tp);});}
+function setType(tp){U.type=tp;document.querySelectorAll('#modalForm .seg button').forEach(b=>{b.classList.remove('on','receita','despesa');if(b.dataset.t===tp)b.classList.add('on',tp);});avisoForm();}
 function fillCatAcc(cat,acc){
   document.getElementById('fCatF').innerHTML=S.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
   document.getElementById('fAccF').innerHTML=S.accs.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
@@ -676,6 +756,7 @@ function openForm({id=null,date=null}={}){
   const sw=document.getElementById('scopeWrap');
   sw.style.display=(t&&t.grp)?'block':'none';
   document.querySelector('input[name=scope][value=one]').checked=true;
+  avisoForm();
   document.getElementById('modalForm').classList.add('open');
   setTimeout(()=>document.getElementById('fDesc').focus(),50);
 }
@@ -708,6 +789,7 @@ function saveForm(){
 
   if(U.editId){
     const t=S.tx.find(x=>x.id===U.editId);
+    if(!t){alert('Este lançamento foi excluído em outro aparelho.');closeModals();renderAll();return;}
     const scope=document.querySelector('input[name=scope]:checked').value;
     const items=scopeItems(t,scope);
     items.forEach(it=>{
@@ -767,6 +849,10 @@ function openItem(kind,id){
   document.getElementById('iName').value=item?item.name:'';
   document.getElementById('iColor').value=item&&item.color?item.color:'#3b82f6';
   document.getElementById('iColorWrap').style.display=kind==='cat'?'flex':'none';
+  document.getElementById('iLimWrap').style.display=kind==='cat'?'flex':'none';
+  document.getElementById('iLim').value=kind==='cat'?limDe(item)||'':'';
+  const md=kind==='cat'&&id?mediaCat(id):0;
+  document.getElementById('iLimDica').innerHTML=md?`Média dos seus últimos meses com gasto: ${fmt(md)}. <button type="button" class="btn sm" id="iLimUsar" data-v="${Math.ceil(md)}">Usar ${fmt(Math.ceil(md))}</button>`:'Avisa ao chegar em '+AVISO_PCT+'%. Deixe vazio para ficar sem limite.';
   document.getElementById('modalItem').classList.add('open');
   setTimeout(()=>document.getElementById('iName').focus(),50);
 }
@@ -775,8 +861,13 @@ function saveItem(){
   if(!name){alert('Informe um nome.');return;}
   if(U.itemKind==='cat'){
     const color=document.getElementById('iColor').value;
-    if(U.itemId)Object.assign(S.cats.find(c=>c.id===U.itemId),{name,color});
-    else S.cats.push({id:'c_'+uid(),name,color});
+    const campo=document.getElementById('iLim'),lim=round2(parseFloat(campo.value));
+    if(campo.validity.badInput||(campo.value!==''&&!(lim>0&&lim<1e9))){alert('O limite precisa ser um valor maior que zero. Para ficar sem limite, deixe vazio.');return;}
+    let c=U.itemId?S.cats.find(x=>x.id===U.itemId):null;
+    if(U.itemId&&!c){alert('Esta categoria foi excluída em outro aparelho.');closeModals();renderAll();return;}
+    if(!c){c={id:'c_'+uid()};S.cats.push(c);}
+    Object.assign(c,{name,color});
+    if(campo.value==='')delete c.lim;else c.lim=lim;
   }else{
     if(U.itemId)S.accs.find(a=>a.id===U.itemId).name=name;
     else S.accs.push({id:'a_'+uid(),name});
@@ -830,6 +921,8 @@ document.addEventListener('click',e=>{
   if(dl){openDel(dl.dataset.del);return;}
   const go2=e.target.closest('[data-goto]');
   if(go2){U.ym=ymOf(go2.dataset.goto);U.selDate=go2.dataset.goto;go('cal');return;}
+  if(e.target.closest('[data-limites]')){go('dash');window.scrollTo(0,0);return;}
+  const us=e.target.closest('#iLimUsar');if(us){e.preventDefault();document.getElementById('iLim').value=us.dataset.v;return;}
   const ec=e.target.closest('[data-ecat]'); if(ec){openItem('cat',ec.dataset.ecat);return;}
   const dc=e.target.closest('[data-dcat]');
   if(dc){const id=dc.dataset.dcat;const n=S.tx.filter(t=>t.cat===id).length;
@@ -847,6 +940,8 @@ document.addEventListener('change',e=>{
   if(p){const t=S.tx.find(x=>x.id===p);if(t){t.paid=e.target.checked;save();if(U.view==='cal')renderCal(true);else renderAll();}}
 });
 ['fSearch','fType','fStatus','fPeriod'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
+['fVal','fDate','fCatF','fRep','fParc'].forEach(id=>document.getElementById(id).addEventListener('input',avisoForm));
+document.getElementById('limBtn').onclick=()=>go('cfg');
 document.getElementById('addCatBtn').onclick=()=>openItem('cat');
 document.getElementById('addAccBtn').onclick=()=>openItem('acc');
 document.getElementById('exportCsv').onclick=exportCsv;
@@ -866,7 +961,7 @@ document.getElementById('zeroBtn').onclick=()=>{
 const API_URL='https://script.google.com/macros/s/AKfycbzRSizrQPUVEi3_Nf53LMKGEUgFrC20gXnCs1CFsoP16HEUi6Xq7aMP3i3byVpwxEzWCw/exec';
 let token=localStorage.getItem('gestorxp_token')||null;
 let currentUser=localStorage.getItem('gestorxp_user')||'';
-let pushTimer=null, pushing=false, pendingPush=false;
+let pushTimer=null, pushing=false, pendingPush=false, pronto=false, puxando=false, ultimaPuxada=0;
 
 function setSync(state,text){const el=document.getElementById('syncStatus');el.className='sync '+(state||'');el.textContent=text||'';}
 function showLogin(msg){
@@ -879,7 +974,7 @@ function sessionLost(err){
   return /sess[aã]o/i.test(err||'');
 }
 function expireSession(){
-  token=null;currentUser='';
+  token=null;currentUser='';pronto=false;
   localStorage.removeItem('gestorxp_token');localStorage.removeItem('gestorxp_user');
   showLogin('Sua sessão expirou. Entre novamente.');
 }
@@ -887,38 +982,109 @@ function api(action,payload){
   return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
     body:JSON.stringify(Object.assign({action,token},payload||{}))}).then(r=>r.json());
 }
+/* ---- sincronização por item ----
+   BASE = como cada item estava na nuvem da última vez. O que está diferente dela foi mexido neste aparelho.
+   Só o que mudou é enviado, então um aparelho não apaga o que o outro fez. */
+const KBASE='gestorxp_base',KDONO='gestorxp_dono';
+const TIPOS=[['cat','cats'],['acc','accs'],['tx','tx']];
+function lerJson(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
+let BASE=lerJson(KBASE);
+function foto(d){const m={};TIPOS.forEach(([k,c])=>d[c].forEach(o=>{m[k+'|'+o.id]=JSON.stringify(o);}));return m;}
+function guardaBase(b){BASE=b;localStorage.setItem(KBASE,JSON.stringify(b));}
+function mudancas(){
+  const agora=foto(S),b=BASE||{},puts=[],dels=[];
+  TIPOS.forEach(([k,c])=>S[c].forEach(o=>{if(b[k+'|'+o.id]!==agora[k+'|'+o.id])puts.push({k,o});}));
+  Object.keys(b).forEach(x=>{if(!(x in agora)){const i=x.indexOf('|');dels.push({k:x.slice(0,i),id:x.slice(i+1)});}});
+  return{puts,dels,agora,n:puts.length+dels.length};
+}
+// nuvem + o que foi mexido aqui e ainda não subiu
+function junta(nuvem){
+  const m=mudancas(),fora=new Set(m.dels.map(d=>d.k+'|'+d.id)),r={};
+  TIPOS.forEach(([k,c])=>{
+    const meus=new Map(m.puts.filter(p=>p.k===k).map(p=>[String(p.o.id),p.o]));
+    r[c]=nuvem[c].filter(o=>!fora.has(k+'|'+o.id)).map(o=>{const x=meus.get(String(o.id));meus.delete(String(o.id));return x||o;}).concat([...meus.values()]);
+  });
+  return r;
+}
 function queuePush(){
   if(!token)return;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(pushNow,700);
 }
 function pushNow(){
-  if(!token)return;
-  if(pushing){pendingPush=true;return;}
+  if(!token)return Promise.resolve(false);
+  if(!pronto){pullData();return Promise.resolve(false);} // nunca envia antes de saber o que há na nuvem
+  if(pushing){pendingPush=true;return Promise.resolve(false);}
+  const m=mudancas();
+  if(!m.n){setSync('ok','● Salvo na nuvem');return Promise.resolve(true);}
+  const quem=token;
   pushing=true;setSync('','Salvando...');
-  api('save',{payload:{cats:S.cats,accs:S.accs,tx:S.tx}}).then(r=>{
-    if(r.ok)setSync('ok','● Salvo na nuvem');
-    else if(sessionLost(r.error))expireSession();
-    else setSync('err','Erro ao salvar');
-  }).catch(()=>setSync('err','Sem conexão: salvo só neste aparelho'))
+  return api('sync',{puts:m.puts,dels:m.dels}).then(r=>{
+    if(!r.ok&&/inv[aá]lida/i.test(r.error||'')&&/a[cç][aã]o/i.test(r.error))
+      return api('save',{payload:{cats:S.cats,accs:S.accs,tx:S.tx}}); // servidor ainda na versão antiga
+    return r;
+  }).then(r=>{
+    if(token!==quem)return false;
+    if(r.ok){guardaBase(m.agora);setSync('ok','● Salvo na nuvem');return true;}
+    if(sessionLost(r.error))expireSession();
+    else setSync('err','Não salvou na nuvem: '+(r.error||'tente de novo'));
+    return false;
+  }).catch(()=>{setSync('err','Sem conexão: salvo só neste aparelho');return false;})
   .finally(()=>{pushing=false;if(pendingPush){pendingPush=false;pushNow();}});
 }
 function pullData(){
-  setSync('','Carregando...');
+  if(!token||puxando)return;
+  puxando=true;setSync('','Carregando...');
+  const quem=token;
   api('load').then(r=>{
+    if(token!==quem)return;
     if(!r.ok){
       if(sessionLost(r.error))return expireSession();
       setSync('err','Erro ao carregar');return;
     }
+    const vazio=()=>({cats:[],accs:[],tx:[]});
     if(r.data){
-      S=r.data;localStorage.setItem(KEY,JSON.stringify(S));
-      renderAll();setSync('ok','● Sincronizado');
+      const nuvem=Object.assign(vazio(),r.data);
+      if(BASE)S=junta(nuvem);
+      else{
+        // primeira vez desta versão neste aparelho: vale a nuvem, mas nada daqui some sem perguntar
+        const tem=new Set(nuvem.tx.map(t=>String(t.id))),so=S.tx.filter(t=>!tem.has(String(t.id)));
+        if(so.length&&confirm(`Este aparelho tem ${so.length} lançamento(s) que não estão na nuvem. Quer juntar à conta "${currentUser}"?\n\nOK: junta. Cancelar: fica só com o que está na nuvem.`)){
+          BASE=foto(nuvem);
+          const usa=(l,c,x)=>l.filter(o=>!nuvem[c].some(y=>y.id===o.id)&&so.some(t=>t[x]===o.id));
+          S={cats:nuvem.cats.concat(usa(S.cats,'cats','cat')),accs:nuvem.accs.concat(usa(S.accs,'accs','acc')),tx:nuvem.tx.concat(so)};
+        }else S=nuvem;
+      }
+      if(!S.accs.length)S.accs.push({id:'a_'+uid(),name:'Conta principal'});
+      guardaBase(foto(nuvem));
     }else{
-      // primeira vez na nuvem: envia o que existe neste aparelho
-      setSync('ok','● Sincronizado');pushNow();
+      // nuvem vazia (conta nova): envia o que existe neste aparelho
+      if(!localStorage.getItem(KDONO)&&S.tx.length&&!confirm(`Enviar os ${S.tx.length} lançamento(s) deste aparelho para a conta "${currentUser}"?`))S.tx=[];
+      guardaBase({});
     }
-  }).catch(()=>setSync('err','Sem conexão: usando dados locais'));
+    localStorage.setItem(KDONO,currentUser);
+    pronto=true;ultimaPuxada=Date.now();guarda();
+    if(!document.querySelector('.modal-bg.open'))renderAll();
+    setSync('ok','● Sincronizado');
+    if(mudancas().n)pushNow();
+  }).catch(()=>setSync('err','Sem conexão: usando dados locais'))
+  .finally(()=>{puxando=false;});
 }
+// outra pessoa entrou neste aparelho: os dados de uma conta não vão para a outra
+function trocaDono(user){
+  const dono=localStorage.getItem(KDONO);
+  if(!dono||dono===user)return;
+  if(mudancas().n)localStorage.setItem('gestorxp_guardado_'+dono,JSON.stringify({S,BASE})); // ainda não subiu: espera o dono voltar
+  const g=lerJson('gestorxp_guardado_'+user);
+  localStorage.removeItem('gestorxp_guardado_'+user);localStorage.removeItem(KBASE);localStorage.removeItem(KEY);
+  BASE=null;S=padrao();
+  if(g&&g.S&&g.BASE){S=g.S;guardaBase(g.BASE);}
+  localStorage.setItem(KDONO,user);guarda();
+}
+window.addEventListener('online',()=>{if(token){if(pronto)pushNow();else pullData();}});
+document.addEventListener('visibilitychange',()=>{ // voltou ao app: busca o que o outro aparelho fez
+  if(document.visibilityState==='visible'&&token&&!pushing&&Date.now()-ultimaPuxada>60000&&!document.querySelector('.modal-bg.open'))pullData();
+});
 function authenticate(register){
   const user=document.getElementById('lUser').value.trim().toLowerCase();
   const pass=document.getElementById('lPass').value;
@@ -932,7 +1098,8 @@ function authenticate(register){
   const btn=document.getElementById('btnLogin');btn.disabled=true;
   api(register?'register':'login',{user,pass}).then(r=>{
     if(!r.ok){err.textContent=r.error||'Não foi possível entrar.';return;}
-    token=r.token;currentUser=r.user;
+    trocaDono(r.user);
+    token=r.token;currentUser=r.user;pronto=false;
     localStorage.setItem('gestorxp_token',token);localStorage.setItem('gestorxp_user',currentUser);
     document.getElementById('lPass').value='';
     hideLogin();pullData();
@@ -944,17 +1111,22 @@ document.getElementById('btnRegister').onclick=()=>authenticate(true);
 document.getElementById('lPass').addEventListener('keydown',e=>{if(e.key==='Enter')authenticate(false);});
 document.getElementById('logoutBtn').onclick=()=>{
   if(!confirm('Sair desta conta? Os dados continuam salvos na nuvem.'))return;
-  const t=token;
-  localStorage.removeItem('gestorxp_token');localStorage.removeItem('gestorxp_user');localStorage.removeItem(KEY);
-  if(t)api('logout',{}).catch(()=>{});
-  location.reload();
+  clearTimeout(pushTimer);
+  // antes de limpar o aparelho, tenta enviar o que ainda não subiu
+  const falta=()=>!pronto&&!BASE?S.tx.length:mudancas().n;
+  (pronto&&falta()?pushNow():Promise.resolve()).then(()=>{
+    const n=falta();
+    if(n&&!confirm(`${n} alteração(ões) ainda não foram para a nuvem e serão perdidas se você sair agora. Sair mesmo assim?`))return;
+    const fim=()=>{['gestorxp_token','gestorxp_user',KEY,KBASE,KDONO].forEach(k=>localStorage.removeItem(k));location.reload();};
+    if(token)Promise.race([api('logout',{}),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(fim);else fim();
+  });
 };
 
 // início: se já tem sessão, carrega; senão, pede login
 if(token){hideLogin();pullData();}else{showLogin();}
 
 /* ============ INÍCIO ============ */
-save();
+guarda(); // só no aparelho: enviar aqui mandava dados velhos por cima da nuvem
 go('cal');
 </script>
 <!-- MODAL INSTALAR (iPhone/iPad) -->
