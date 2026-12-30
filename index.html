@@ -121,6 +121,33 @@
   .lim-form{display:none;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.4;background:var(--surface2);border:1px solid var(--border);overflow-wrap:anywhere}
   .lim-form.perto{border-color:var(--warn);background:rgba(245,158,11,.12)}
   .lim-form.passou{border-color:var(--expense);background:rgba(239,68,68,.1)}
+  /* CONTAS VENCIDAS [v7] */
+  #vencCard{border:1px solid var(--expense);background:rgba(239,68,68,.08);margin-bottom:14px}
+  #vencCard h3,.venc b,.venc-q{color:var(--exp-t)}
+  .venc{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+  .venc-abre{flex:1;min-width:0;background:none;border:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0;min-height:44px;overflow-wrap:anywhere;line-height:1.4}
+  .venc-q{font-size:12px}
+  #vencCard .btn{flex:none;min-height:44px}
+  .venc-ok{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;line-height:1.4;overflow-wrap:anywhere}
+  .item.vencida{border-color:var(--expense)}
+  /* RESUMO PARA A IA [v8] */
+  #resBtn{width:100%;margin-top:14px;white-space:normal;line-height:1.3}
+  .res-per{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .res-per .btn{white-space:normal;line-height:1.25;padding:8px}
+  .res-per .btn.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+  #resDatas{display:none;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:10px}
+  #resDatas label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:0}
+  #resDatas input{width:100%;min-width:0}
+  #resCorpo{margin:14px 0}
+  .res-l{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+  .res-l span{min-width:0;overflow-wrap:anywhere}.res-l b{white-space:nowrap}
+  .res-cat{padding:8px 0 0}.res-cat .res-l{border:none;padding:0}
+  .res-cat .lim-bar{margin:5px 0 3px}
+  #resTexto{width:100%;height:190px;margin-top:8px;font-size:13px;line-height:1.4;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;resize:vertical}
+  #modalResumo summary{cursor:pointer;padding:10px 0;font-size:13px}
+  #resCopiar{width:100%;white-space:normal}
+  #resCopiar:disabled{opacity:.5;cursor:default}
+  #resMsg{min-height:20px;margin-top:8px;font-size:13px;text-align:center;line-height:1.4}
   /* MODAIS */
   .modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
   .modal-bg.open{display:flex}
@@ -259,6 +286,18 @@
     .tab.active{color:var(--primary)}
     .tab:active{background:var(--surface2)}
   }
+  /* celular estreito: o botão + saía da tela [v7] */
+  @media(max-width:385px){
+    header.top{padding-left:8px;padding-right:8px;gap:5px}
+    .month-nav{min-width:0;gap:3px}
+    .month-nav span{font-size:12.5px;white-space:normal;line-height:1.15}
+    .month-nav .btn{padding:0 6px;min-width:34px}
+    #themeBtn{padding:0 7px}
+    .kpis>*,.charts>*{min-width:0}
+    .chart-box canvas{max-width:100%}
+    .kpi .value{font-size:15px;overflow-wrap:anywhere}
+    #view-dash .card h3{flex-wrap:wrap}
+  }
 </style>
 </head>
 <body>
@@ -300,6 +339,7 @@
 
   <!-- CALENDÁRIO -->
   <section class="view active" id="view-cal">
+    <div id="vencAviso"></div>
     <div id="limAviso"></div>
     <div class="card" style="padding:12px">
       <div id="calWrap"></div>
@@ -315,7 +355,9 @@
 
   <!-- PAINEL -->
   <section class="view" id="view-dash">
+    <div class="card" id="vencCard" style="display:none"></div>
     <div class="grid kpis" id="kpis"></div>
+    <button class="btn" id="resBtn">📋 Resumo para copiar e mandar à IA</button>
     <div class="card" style="margin-top:14px">
       <h3><span>Limites por categoria (mês)</span> <button class="btn sm" id="limBtn">Definir limites</button></h3>
       <div id="limList"></div>
@@ -442,6 +484,27 @@
   </div>
 </div>
 
+<!-- MODAL RESUMO PARA A IA [v8] -->
+<div class="modal-bg" id="modalResumo">
+  <div class="modal">
+    <h2>Resumo do período</h2>
+    <div class="res-per" id="resPer">
+      <button type="button" class="btn sm" data-per="mes"></button>
+      <button type="button" class="btn sm" data-per="tri">Últimos 3 meses</button>
+      <button type="button" class="btn sm" data-per="ano"></button>
+      <button type="button" class="btn sm" data-per="datas">Escolher datas</button>
+    </div>
+    <div id="resDatas"><label>De<input type="date" id="resDe"></label><label>Até<input type="date" id="resAte"></label></div>
+    <div id="resCorpo"></div>
+    <label class="check" style="display:flex;cursor:pointer"><input type="checkbox" id="resNomes" checked> Levar os nomes dos gastos (a IA ajuda melhor)</label>
+    <p class="hint" style="margin-bottom:12px">O texto vai para a IA que você escolher. Leva valores e categorias. Não leva seu usuário, sua senha nem as observações.</p>
+    <button class="btn primary" id="resCopiar">📋 Copiar para a IA</button>
+    <div id="resMsg" role="status"></div>
+    <details id="resVer"><summary>Ver o texto que vai ser copiado</summary><textarea id="resTexto" readonly aria-label="Texto do resumo"></textarea></details>
+    <div class="modal-actions"><button class="btn" data-close>Fechar</button></div>
+  </div>
+</div>
+
 <!-- MODAL CATEGORIA / CONTA -->
 <div class="modal-bg" id="modalItem">
   <div class="modal">
@@ -525,6 +588,28 @@ function renderAviso(){ // no calendário, só mês atual ou futuro e só quando
   const l=U.ym<ymOf(todayS())?[]:limitesDo(U.ym).filter(x=>x.nv!=='ok'),x=l[0];
   document.getElementById('limAviso').innerHTML=x?`<button class="lim-aviso ${x.nv}" data-limites><span>⚠️</span><span><b>${esc(x.c.name)}: ${x.pct}% do limite.</b> ${sobra(x.total,x.lim)} em ${mesNome(U.ym)}.${l.length>1?` E mais ${l.length-1} ${l.length>2?'categorias':'categoria'}.`:''}</span><span>›</span></button>`:'';
 }
+/* ============ CONTAS VENCIDAS [v7] ============
+   Despesa com data antes de hoje e sem "Pago". Vale para todos os meses e todas as contas:
+   uma conta atrasada não pode sumir porque o mês virou ou porque há um filtro ligado. */
+const VENC_MOSTRA=5;
+const vencidas=()=>{const h=todayS();return S.tx.filter(t=>t.type==='despesa'&&!t.paid&&t.date<h).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);};
+const diasDe=d=>{const n=s=>{const [y,m,x]=s.split('-').map(Number);return Date.UTC(y,m-1,x);};return Math.round((n(todayS())-n(d))/864e5);};
+const haDias=d=>{const n=diasDe(d);return n===1?'venceu ontem':`venceu há ${n} dias`;};
+const somaV=l=>fmt(l.reduce((s,t)=>s+cent(t.amount),0)/100);
+function renderVencAviso(){ // topo do calendário, a primeira tela
+  const l=vencidas();
+  document.getElementById('vencAviso').innerHTML=l.length?`<button class="lim-aviso passou" data-vencidas><span>🔴</span><span><b>${l.length===1?`${esc(l[0].desc)} ${haDias(l[0].date)}.`:`${l.length} contas vencidas.`}</b> ${l.length===1?fmt(l[0].amount):`Somam ${somaV(l)}`}, sem marcar como ${l.length===1?'paga':'pagas'}.</span><span>›</span></button>`:'';
+}
+function renderVencidas(){ // topo do painel
+  const l=vencidas(),el=document.getElementById('vencCard'),ult=S.tx.find(t=>t.id===U.pagoJa&&t.paid);
+  el.style.display=l.length||ult?'':'none';
+  if(!l.length&&!ult){el.innerHTML='';return;}
+  const ver=U.vencTudo?l:l.slice(0,VENC_MOSTRA);
+  el.innerHTML=(l.length?`<h3><span>🔴 Contas vencidas (${l.length})</span> <span>${somaV(l)}</span></h3>`:'')
+    +(ult?`<div class="venc-ok"><span>✅ ${esc(ult.desc)}: paga.</span><button class="btn sm" data-despago="${esc(ult.id)}">Desfazer</button></div>`:'')
+    +ver.map(t=>`<div class="venc"><button class="venc-abre" data-goto="${esc(t.date)}" data-conta="${esc(t.acc)}" title="Ver no calendário"><b>${esc(t.desc)}</b> · ${fmt(t.amount)}<br><span class="venc-q">${haDias(t.date)}, em ${shortDate(t.date)}${S.accs.length>1?` · ${esc(accOf(t.acc).name)}`:''}</span></button><button class="btn sm primary" data-pago="${esc(t.id)}">Paguei</button></div>`).join('')
+    +(l.length>VENC_MOSTRA?`<button class="btn sm" data-venctudo style="width:100%;margin-top:10px">${U.vencTudo?'Mostrar menos':`Ver as outras ${l.length-VENC_MOSTRA}`}</button>`:'');
+}
 function avisoForm(){ // antes de salvar: como a categoria fica com este lançamento
   const el=document.getElementById('fLim'),g=i=>document.getElementById(i);
   const c=S.cats.find(x=>x.id===g('fCatF').value),lim=limDe(c),dt=g('fDate').value;
@@ -566,6 +651,7 @@ function renderCal(withSheet=true){
   }
   h+='</div>';
   document.getElementById('calWrap').innerHTML=h;
+  renderVencAviso();
   renderAviso();
   renderDay();
   if(withSheet)renderSheet();
@@ -577,7 +663,7 @@ function renderDay(){
   const t=totals(list);
   const items=list.length?list.map(x=>{
     const c=catOf(x.cat);
-    return `<div class="item">
+    return `<div class="item${x.type==='despesa'&&!x.paid&&x.date<todayS()?' vencida':''}">
       <div class="item-top">
         <div><div class="item-name">${esc(x.desc)}</div>
           <div class="meta">
@@ -637,6 +723,7 @@ document.getElementById('sheetToggle').onclick=()=>{sheetOpen=!sheetOpen;renderS
 
 /* ============ PAINEL ============ */
 function renderDash(){
+  renderVencidas();
   const cur=totals(txMonth(U.ym));
   const prev=totals(txMonth(addYM(U.ym,-1)));
   const pend=txMonth(U.ym).filter(t=>t.type==='despesa'&&!t.paid).reduce((s,t)=>s+t.amount,0);
@@ -666,6 +753,123 @@ function renderDash(){
 }
 function mk(id,cfg){if(typeof Chart==='undefined')return; // sem internet o gráfico pode não ter vindo: o resto do painel segue
   if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg);}
+
+/* ============ RESUMO PARA A IA [v8] ============
+   Só lê os lançamentos: não grava nem envia nada. O texto sai do app apenas quando a pessoa copia e cola. */
+const RES_MESES=24,RES_TOP=15; // período máximo e quantos gastos entram na lista
+let RES={per:'mes',de:'',ate:''};
+const fimMes=ym=>{const [y,m]=ym.split('-').map(Number);return `${ym}-${pad(new Date(y,m,0).getDate())}`;};
+const somaDias=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return iso(new Date(y,m-1,d+n));};
+const mesesEntre=(a,b)=>{const n=s=>{const [y,m]=s.split('-').map(Number);return y*12+m;};return n(b)-n(a)+1;};
+const umaLinha=(s,n=60)=>{s=String(s??'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;};
+const rs=v=>fmt(v).replace(/\u00a0/g,' ');
+const reais=c=>c/100;
+const pct1=(a,b)=>(a/b*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+function resPeriodo(){ // {de, ate, erro}
+  const ym=U.ym;
+  if(RES.per==='mes')return{de:ym+'-01',ate:fimMes(ym)};
+  if(RES.per==='tri')return{de:addYM(ym,-2)+'-01',ate:fimMes(ym)};
+  if(RES.per==='ano')return{de:ym.slice(0,4)+'-01-01',ate:fimMes(ym)};
+  const {de,ate}=RES;
+  if(!/^\d{4}-\d\d-\d\d$/.test(de)||!/^\d{4}-\d\d-\d\d$/.test(ate))return{erro:'Escolha as duas datas.'};
+  if(de>ate)return{erro:'A data final precisa ser depois da inicial.'};
+  if(mesesEntre(de,ate)>RES_MESES)return{erro:`Escolha um período de até ${RES_MESES} meses.`};
+  return{de,ate};
+}
+function resAntes(de,ate){ // período anterior do mesmo tamanho: meses inteiros comparam com meses inteiros
+  if(de.endsWith('-01')&&ate===fimMes(ymOf(ate))){const n=mesesEntre(de,ate);return{de:addYM(ymOf(de),-n)+'-01',ate:somaDias(de,-1)};}
+  const n=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d);},dias=Math.round((n(ate)-n(de))/864e5)+1;
+  return{de:somaDias(de,-dias),ate:somaDias(de,-1)};
+}
+function resConta(de,ate){ // tudo em centavos, para a soma bater
+  const l=S.tx.filter(t=>t.date>=de&&t.date<=ate&&(!U.acc||t.acc===U.acc)),r={n:l.length,rec:0,desp:0,pago:0,cats:{},meses:{},nomes:{},fixos:{}};
+  l.forEach(t=>{
+    const v=cent(t.amount),ym=ymOf(t.date),m=r.meses[ym]=r.meses[ym]||{rec:0,desp:0};
+    if(t.type!=='despesa'){r.rec+=v;m.rec+=v;return;}
+    r.desp+=v;m.desp+=v;if(t.paid)r.pago+=v;
+    const cat=S.cats.some(c=>c.id===t.cat)?t.cat:'';
+    r.cats[cat]=(r.cats[cat]||0)+v;
+    const nome=umaLinha(String(t.desc??'').replace(/\s\(\d+\/\d+\)$/,'')),k=nome.toLowerCase()+'|'+cat,g=r.nomes[k]=r.nomes[k]||{nome,cat,v:0,n:0,serie:false};
+    g.v+=v;g.n++;if(t.grp)g.serie=true;
+  });
+  return r;
+}
+const nomeCat=id=>id?umaLinha(catOf(id).name):'Sem categoria';
+const ordem=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+const variacao=(a,b)=>!b?'':a===b?'igual ao período anterior':`${a>b?'subiu':'caiu'} ${pct1(Math.abs(a-b),b)}`;
+function resTexto(de,ate,comNomes){
+  const r=resConta(de,ate),ant=resAntes(de,ate),nm=mesesEntre(de,ate),L=[];
+  const inicio=S.tx.reduce((m,t)=>t.date<m?t.date:m,'9999'),a=ymOf(inicio)<=ymOf(ant.de)?resConta(ant.de,ant.ate):{n:0,rec:0,desp:0,cats:{}}; // quem começou a usar no meio não compara com meses vazios
+  const inteiro=de.endsWith('-01')&&ate===fimMes(ymOf(ate)),mu=Object.keys(r.meses).length,vm=nm>1&&inteiro&&mu>1; // média só dos meses com lançamento
+  L.push('Aja como um consultor de finanças pessoais. Com base no meu resumo abaixo, me ajude a diminuir meus custos. Responda em português simples:','',
+    '1. Onde estou gastando mais e o que chama atenção.',
+    '2. Cinco cortes práticos, do maior para o menor, com a economia estimada por mês de cada um.',
+    '3. Quais contas fixas ou parcelas vale renegociar, trocar ou cancelar.',
+    '4. Um limite de gasto por mês para cada categoria.',
+    '5. Um plano simples para os próximos 30 dias.','',
+    'Use só os números do resumo, sem inventar. Se faltar alguma informação importante, me faça até 3 perguntas antes.','',
+    '=== MEU RESUMO ===',`Período: ${shortDate(de)} a ${shortDate(ate)}`);
+  if(U.acc)L.push(comNomes?`Só a conta: ${umaLinha(accOf(U.acc).name)}`:'Só uma das minhas contas');
+  if(ate>=todayS()&&de<=todayS())L.push(`Atenção: o período ainda não acabou. Hoje é ${shortDate(todayS())}, e ainda pode faltar gasto.`);
+  L.push('',`Receitas: ${rs(reais(r.rec))}`,`Despesas: ${rs(reais(r.desp))} (pago ${rs(reais(r.pago))}, a pagar ${rs(reais(r.desp-r.pago))})`,`Saldo: ${rs(reais(r.rec-r.desp))}`);
+  if(vm)L.push(`Média de despesas por mês: ${rs(r.desp/mu/100)} (${mu} meses com lançamento)`);
+  if(a.n)L.push(`Período anterior (${shortDate(ant.de)} a ${shortDate(ant.ate)}): receitas ${rs(reais(a.rec))}, despesas ${rs(reais(a.desp))}${a.desp?`. Minha despesa ${variacao(r.desp,a.desp)==='igual ao período anterior'?'ficou igual':variacao(r.desp,a.desp)}`:''}.`);
+  if(r.desp){
+    L.push('','Despesas por categoria:');
+    ordem(r.cats).forEach(([id,v])=>{const lim=id?limDe(catOf(id)):0,x=a.cats[id]||0;
+      L.push(`- ${nomeCat(id)}: ${rs(reais(v))} (${pct1(v,r.desp)} das despesas)`+(vm?`, média ${rs(v/mu/100)} por mês`:'')+(a.n?`, antes ${rs(reais(x))}`:'')+(lim?`, meu limite é ${rs(lim)} por mês`:''));});
+  }
+  const ms=Object.keys(r.meses).sort();
+  if(nm>1&&ms.length>1){L.push('','Mês a mês:');ms.forEach(m=>{const x=r.meses[m];L.push(`- ${m.slice(5)}/${m.slice(0,4)}: receitas ${rs(reais(x.rec))}, despesas ${rs(reais(x.desp))}, saldo ${rs(reais(x.rec-x.desp))}`);});}
+  if(comNomes&&r.desp){
+    const g=Object.values(r.nomes).sort((x,y)=>y.v-x.v);
+    L.push('',g.length>RES_TOP?`Os ${RES_TOP} maiores gastos (de ${g.length}):`:'Meus gastos:');
+    g.slice(0,RES_TOP).forEach(x=>L.push(`- ${x.nome||'Sem nome'} (${nomeCat(x.cat)}): ${rs(reais(x.v))}${x.n>1?` em ${x.n} vezes`:''}${x.serie?', conta fixa ou parcela':''}`));
+    if(g.length>RES_TOP)L.push(`- Outros ${g.length-RES_TOP} gastos: ${rs(reais(g.slice(RES_TOP).reduce((s,x)=>s+x.v,0)))}`);
+  }
+  return{texto:L.join('\n'),r,a};
+}
+function renderResumo(){
+  const g=i=>document.getElementById(i);
+  document.querySelectorAll('#resPer [data-per]').forEach(b=>{const on=b.dataset.per===RES.per;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+    if(b.dataset.per==='mes')b.textContent=ymLabel(U.ym).replace(/^./,c=>c.toUpperCase());
+    if(b.dataset.per==='ano')b.textContent=`${U.ym.slice(0,4)} até ${mesNome(U.ym)}`;});
+  g('resDatas').style.display=RES.per==='datas'?'grid':'none';
+  g('resMsg').textContent='';g('resCopiar').textContent='📋 Copiar para a IA';
+  const p=resPeriodo(),vazio=m=>{g('resCorpo').innerHTML=`<div class="empty">${m}</div>`;g('resTexto').value='';g('resCopiar').disabled=true;};
+  if(p.erro)return vazio(p.erro);
+  const {texto,r,a}=resTexto(p.de,p.ate,g('resNomes').checked);
+  if(!r.n)return vazio('Nenhum lançamento neste período.');
+  g('resTexto').value=texto;g('resCopiar').disabled=false;
+  const cs=ordem(r.cats),TOP=6;
+  g('resCorpo').innerHTML=`<div class="hint" style="margin-bottom:4px">${shortDate(p.de)} a ${shortDate(p.ate)}${U.acc?` · ${esc(accOf(U.acc).name)}`:''}</div>
+    <div class="res-l"><span>Receitas</span><b class="up">${fmt(reais(r.rec))}</b></div>
+    <div class="res-l"><span>Despesas${a.desp&&r.desp?`<br><small class="hint">${variacao(r.desp,a.desp)}${a.desp===r.desp?'':' contra o período anterior'}</small>`:''}</span><b class="down">${fmt(reais(r.desp))}</b></div>
+    <div class="res-l"><span>Saldo</span><b class="${r.rec>=r.desp?'up':'down'}">${fmt(reais(r.rec-r.desp))}</b></div>`
+    +cs.slice(0,TOP).map(([id,v])=>`<div class="res-cat"><div class="res-l"><span>${esc(nomeCat(id))} · ${pct1(v,r.desp||1)}</span><b>${fmt(reais(v))}</b></div><div class="lim-bar"><i style="width:${r.desp?v/r.desp*100:0}%;background:${esc(id?catOf(id).color:'#94a3b8')}"></i></div></div>`).join('')
+    +(cs.length>TOP?`<div class="hint" style="margin-top:6px">E mais ${cs.length-TOP} no texto copiado.</div>`:'');
+}
+function abreResumo(){
+  RES={per:'mes',de:U.ym+'-01',ate:fimMes(U.ym)};
+  document.getElementById('resDe').value=RES.de;document.getElementById('resAte').value=RES.ate;
+  document.getElementById('resVer').open=false;
+  renderResumo();
+  document.getElementById('modalResumo').classList.add('open');
+  document.querySelector('#modalResumo .modal').scrollTop=0;
+}
+async function copiaResumo(){
+  const ta=document.getElementById('resTexto'),msg=document.getElementById('resMsg'),b=document.getElementById('resCopiar'),t=ta.value;
+  if(!t)return;
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true;}catch(e){
+    document.getElementById('resVer').open=true;ta.focus();ta.select();ta.setSelectionRange(0,t.length); // navegador antigo ou sem permissão
+    try{ok=document.execCommand('copy');}catch(_){}
+    if(ok)document.getElementById('resVer').open=false;
+  }
+  if(ta.value!==t)return; // trocou o período no meio
+  b.textContent=ok?'✓ Copiado':'📋 Copiar para a IA';
+  msg.textContent=ok?'Agora abra sua IA (ChatGPT, Gemini, Claude), cole e envie.':'Seu navegador não deixou copiar sozinho. O texto está selecionado abaixo: segure nele e toque em Copiar.';
+}
 
 /* ============ TABELA ============ */
 function renderTable(){
@@ -718,6 +922,7 @@ function renderAll(){
   document.getElementById('monthLabel').textContent=ymLabel(U.ym);
   const titles={cal:'Calendário',dash:'Painel',lanc:'Lançamentos',cfg:'Categorias & contas'};
   document.getElementById('pageTitle').textContent=titles[U.view];
+  if(U.view!=='dash'){U.pagoJa=null;U.vencTudo=false;}
   if(U.view==='cal')renderCal();
   if(U.view==='dash')renderDash();
   if(U.view==='lanc')renderTable();
@@ -920,7 +1125,12 @@ document.addEventListener('click',e=>{
   const dl=e.target.closest('[data-del]');
   if(dl){openDel(dl.dataset.del);return;}
   const go2=e.target.closest('[data-goto]');
-  if(go2){U.ym=ymOf(go2.dataset.goto);U.selDate=go2.dataset.goto;go('cal');return;}
+  if(go2){if(U.acc&&go2.dataset.conta&&go2.dataset.conta!==U.acc)U.acc='';U.ym=ymOf(go2.dataset.goto);U.selDate=go2.dataset.goto;go('cal');return;}
+  if(e.target.closest('[data-vencidas]')){go('dash');window.scrollTo(0,0);return;}
+  const pg=e.target.closest('[data-pago],[data-despago]');
+  if(pg){if(Date.now()-(U.pagoEm||0)<600)return;U.pagoEm=Date.now(); // toque duplo não pode pagar a conta de baixo
+    const id=pg.dataset.pago||pg.dataset.despago,t=S.tx.find(x=>x.id===id);if(t){t.paid=!!pg.dataset.pago;U.pagoJa=t.paid?id:null;save();}renderAll();return;}
+  if(e.target.closest('[data-venctudo]')){U.vencTudo=!U.vencTudo;renderVencidas();return;}
   if(e.target.closest('[data-limites]')){go('dash');window.scrollTo(0,0);return;}
   const us=e.target.closest('#iLimUsar');if(us){e.preventDefault();document.getElementById('iLim').value=us.dataset.v;return;}
   const ec=e.target.closest('[data-ecat]'); if(ec){openItem('cat',ec.dataset.ecat);return;}
@@ -942,6 +1152,11 @@ document.addEventListener('change',e=>{
 ['fSearch','fType','fStatus','fPeriod'].forEach(id=>document.getElementById(id).addEventListener('input',renderTable));
 ['fVal','fDate','fCatF','fRep','fParc'].forEach(id=>document.getElementById(id).addEventListener('input',avisoForm));
 document.getElementById('limBtn').onclick=()=>go('cfg');
+document.getElementById('resBtn').onclick=abreResumo;
+document.getElementById('resCopiar').onclick=copiaResumo;
+document.getElementById('resNomes').onchange=renderResumo;
+document.querySelectorAll('#resPer [data-per]').forEach(b=>b.onclick=()=>{RES.per=b.dataset.per;renderResumo();});
+['resDe','resAte'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{RES[id==='resDe'?'de':'ate']=e.target.value;renderResumo();}));
 document.getElementById('addCatBtn').onclick=()=>openItem('cat');
 document.getElementById('addAccBtn').onclick=()=>openItem('acc');
 document.getElementById('exportCsv').onclick=exportCsv;
